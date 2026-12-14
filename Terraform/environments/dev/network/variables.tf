@@ -29,7 +29,7 @@ variable "vpc_cidr" {
 }
 
 variable "azs" {
-  description = "Zones de disponibilite utilisees"
+  description = "Zones de disponibilite qu'on utilise"
   type        = list(string)
   default     = ["us-east-1a", "us-east-1b"]
 }

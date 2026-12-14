@@ -21,7 +21,8 @@ provider "aws" {
   }
 }
 
-# Lecture (seule, sans rien modifier) du state du composant network
+# Ressources 
+# Lecture (modifie que dalle) de l'état du composant network
 # pour recuperer l'ID du VPC et des sous-reseaux.
 data "terraform_remote_state" "network" {
   backend = "s3"

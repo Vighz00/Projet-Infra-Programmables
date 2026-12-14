@@ -12,7 +12,7 @@ terraform {
 provider "aws" {
   region = var.region
 
-  # Tags poses automatiquement sur toutes les ressources creees
+  # Tags posay automatiquement sur toutes les ressources qu'on crée
   default_tags {
     tags = {
       Project     = var.project
@@ -32,7 +32,7 @@ locals {
   private_subnets = [for i, az in var.azs : cidrsubnet(var.vpc_cidr, 8, 1 + i)]
 }
 
-# Module officiel : cree le VPC, les sous-reseaux, l'Internet Gateway,
+# Modules : cree le VPC, les sous-reseaux, l'internet gateway,
 # les NAT Gateways (+ Elastic IP) et toutes les tables de routage.
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"

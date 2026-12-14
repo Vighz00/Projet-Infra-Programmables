@@ -1,5 +1,5 @@
 # Module "application" : security group + instance EC2 Nginx.
-# Ne contient aucune valeur propre a un environnement : tout arrive
+# Ne contient aucune valeur a un environnement : tout arrive
 # par les variables (reutilise tel quel par dev, staging et prod).
 
 terraform {
@@ -16,12 +16,12 @@ locals {
 }
 
 # Derniere AMI Amazon Linux 2023 (x86_64), lue dans le SSM Parameter Store :
-# pas d'ID d'AMI en dur (il change selon la region et dans le temps).
+# pas d'ID d'AMI en dur il change en fonction de la region et dans le temps
 data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
-# Pare-feu de l'instance : HTTP entrant uniquement (pas de SSH), sortant libre
+# Pare-feu d'instance : HTTP in uniquement, pas de SSH, out libre
 resource "aws_security_group" "web" {
   name        = "${local.name}-web-sg"
   description = "HTTP entrant uniquement"
@@ -64,7 +64,7 @@ resource "aws_instance" "web" {
   })
   user_data_replace_on_change = true # modifier le script = recreer l'instance
 
-  # IMDSv2 obligatoire (protection des metadonnees de l'instance)
+  # IMDSv2 obligatoire (protection des metadonnees del'instance)
   metadata_options {
     http_tokens = "required"
   }
