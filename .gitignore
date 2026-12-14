@@ -1,5 +1,5 @@
 ## ---------------------------------------------------------------
-## Projet Infra-Prog : fichiers a ne JAMAIS pousser sur GitHub
+## Projet Infra-Prog : FAUT PAS L'METTRE SUR GIT GROS 
 ## ---------------------------------------------------------------
 
 ## State Terraform -> stocke dans S3, pas dans Git
