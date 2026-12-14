@@ -23,6 +23,9 @@ data "aws_ssm_parameter" "al2023" {
 
 # Pare-feu d'instance : HTTP in uniquement, pas de SSH, out libre
 resource "aws_security_group" "web" {
+  # Exceptions Checkov (justifiees, imposees par l'architecture) :
+  #checkov:skip=CKV_AWS_260:Serveur web public, HTTP 80 ouvert a tous exige par l'architecture
+  #checkov:skip=CKV_AWS_382:Sortie libre exigee par l'architecture (dnf doit telecharger Nginx)
   name        = "${local.name}-web-sg"
   description = "HTTP entrant uniquement"
   vpc_id      = var.vpc_id
@@ -49,6 +52,10 @@ resource "aws_security_group" "web" {
 }
 
 resource "aws_instance" "web" {
+  # Exceptions Checkov (justifiees) :
+  #checkov:skip=CKV_AWS_88:IP publique exigee, l'instance est le serveur web expose sur Internet
+  #checkov:skip=CKV2_AWS_41:Aucun appel a l'API AWS depuis l'instance, et IAM restreint dans le Learner Lab
+  #checkov:skip=CKV_AWS_126:Monitoring detaille payant, inutile pour un environnement de test
   ami                    = data.aws_ssm_parameter.al2023.value
   instance_type          = var.instance_type
   subnet_id              = var.subnet_id
@@ -63,6 +70,14 @@ resource "aws_instance" "web" {
     env     = var.env
   })
   user_data_replace_on_change = true # modifier le script = recreer l'instance
+
+  # Optimisation EBS : deja incluse sans surcout sur les t3 (corrige CKV_AWS_135)
+  ebs_optimized = true
+
+  # Disque systeme chiffre (corrige CKV_AWS_8)
+  root_block_device {
+    encrypted = true
+  }
 
   # IMDSv2 obligatoire (protection des metadonnees del'instance)
   metadata_options {

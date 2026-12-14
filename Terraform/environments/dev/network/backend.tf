@@ -9,6 +9,6 @@ terraform {
     region       = "us-east-1"
     encrypt      = true # state chiffre dans le bucket
     use_lockfile = true # Verrou de fichier S3 pour pas que plusieurs personnes
-                        # Modifient le fichier en même temps 
+    # Modifient le fichier en même temps 
   }
 }
