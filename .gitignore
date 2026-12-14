@@ -1,0 +1,46 @@
+## ---------------------------------------------------------------
+## Projet Infra-Prog : FAUT PAS L'METTRE SUR GIT GROS 
+## ---------------------------------------------------------------
+
+## State Terraform -> stocke dans S3, pas dans Git
+## (il contient les IDs/IP des ressources, potentiellement sensible)
+*.tfstate
+*.tfstate.*
+*.tflock
+
+## Dossier cree par "terraform init" (providers telecharges)
+.terraform/
+
+## Plans sauvegardes avec "terraform plan -out=..."
+*.tfplan
+*.plan
+
+## Logs de crash
+crash.log
+crash.*.log
+
+## Surcharges locales
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+## !! A GARDER dans Git (ne pas ajouter ici) :
+##   - .terraform.lock.hcl  -> memes versions de providers en local et en CI
+##   - *.tfvars             -> valeurs dev / staging / prod, rien de secret
+
+## Cles et identifiants AWS
+.aws/
+credentials
+AWS_Keys*
+*.pem
+*.key
+.env*
+
+## Divers
+.infracost/
+.DS_Store
+.vscode/
+.idea/
