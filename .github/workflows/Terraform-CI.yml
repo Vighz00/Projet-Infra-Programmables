@@ -1,11 +1,15 @@
 # =============================================================
-# CI Terraform : a chaque Pull Request vers main
-#   job terraform (par composant) : fmt -> init -> validate -> Checkov
+#
+# Claude – Aide à la documentation du code
+#
+# CI Terraform : a chaque Pull Request va vers main
+#   job terraform : fmt -> init -> validate -> Checkov
 #                                   -> plan -> commentaire de synthese
 #   job infracost : estimation et evolution des couts (commentaire dedie)
 #   job ci-ok     : synthese alls-green (statut unique a exiger sur main)
 # Workflow "statique" : les composants sont ecrits en dur ci-dessous.
 # =============================================================
+
 name: Terraform CI
 
 on:
@@ -123,8 +127,8 @@ jobs:
                 return t || '(sortie vide)';
               } catch { return '(aucune sortie)'; }
             };
-            const status = (s) => s === 'success' ? '`success` ✅'
-                                : s === 'failure' ? '`failure` ❌' : '`skipped` ⚪';
+            const status = (s) => s === 'success' ? '`success`'
+                                : s === 'failure' ? '`failure`' : '`skipped`';
             const e = process.env;
 
             const marker = `<!-- terraform-ci:${dir} -->`;
