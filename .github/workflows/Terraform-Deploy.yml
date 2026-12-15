@@ -1,0 +1,122 @@
+# Workflow reutilisable : deploie UN composant d'UN environnement.
+# init -> plan (fichier) -> plan lisible -> artefact
+# -> approbation (prod uniquement) -> apply du plan -> outputs + verification
+name: Terraform Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment: # dev, staging ou prod
+        type: string
+        required: true
+      component: # network ou application
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }} # historique des deploiements dans GitHub
+    concurrency: # un seul deploiement a la fois par composant
+      group: deploy-${{ inputs.environment }}-${{ inputs.component }}
+      cancel-in-progress: false
+    env:
+      DIR: Terraform/environments/${{ inputs.environment }}/${{ inputs.component }}
+    defaults:
+      run:
+        working-directory: ${{ env.DIR }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      # Plan enregistre dans tfplan. -detailed-exitcode : 0 = rien a faire,
+      # 1 = erreur, 2 = changements. Sans changement : ni approbation ni apply.
+      - name: Terraform plan (enregistre dans tfplan)
+        id: plan
+        run: |
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode -out=tfplan | tee plan_log.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          [ "$code" -eq 1 ] && exit 1
+          {
+            echo "changes=$([ "$code" -eq 2 ] && echo true || echo false)"
+            echo "summary=$(grep -E '^(Plan:|No changes)' plan_log.txt | tail -1)"
+            echo "sha256=$(sha256sum tfplan | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Plan lisible dans le resume
+        run: |
+          {
+            echo "## Plan ${{ inputs.environment }} / ${{ inputs.component }} : ${{ steps.plan.outputs.summary }}"
+            echo "Commit \`${GITHUB_SHA}\` - empreinte du plan \`${{ steps.plan.outputs.sha256 }}\`"
+            echo '<details><summary>Voir le plan</summary>'
+            echo; echo '```'
+            terraform show -no-color tfplan
+            echo '```'; echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Le plan peut contenir des valeurs sensibles : artefact du workflow
+      # uniquement, garde 5 jours
+      - name: Plan conserve comme artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-${{ inputs.environment }}-${{ inputs.component }}-${{ github.run_id }}
+          path: ${{ env.DIR }}/tfplan
+          retention-days: 5
+
+      # Prod uniquement : ouvre une issue et attend l'approbation (30 min max).
+      # Refus ou delai depasse = echec, donc pas d'apply.
+      - name: Approbation manuelle (prod)
+        if: inputs.environment == 'prod' && steps.plan.outputs.changes == 'true'
+        timeout-minutes: 30
+        uses: trstringer/manual-approval@v1
+        with:
+          secret: ${{ github.token }}
+          approvers: ${{ vars.PROD_APPROVERS }}
+          minimum-approvals: 1
+          issue-title: "Deploiement ${{ inputs.environment }} / ${{ inputs.component }}"
+          issue-body: |
+            Commit : ${{ github.sha }}
+            Plan : **${{ steps.plan.outputs.summary }}**
+            Empreinte du plan qui sera applique : `${{ steps.plan.outputs.sha256 }}`
+            Plan lisible et artefact : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Repondre "approve" pour deployer ou "deny" pour refuser.
+
+      # Applique exactement le plan affiche, conserve (et approuve en prod)
+      - name: Terraform apply
+        if: steps.plan.outputs.changes == 'true'
+        run: terraform apply -input=false -no-color tfplan
+
+      - name: Outputs du deploiement
+        run: |
+          terraform output -json > outputs.json
+          { echo '```'; terraform output -no-color; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Outputs conserves comme artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploiement-${{ inputs.environment }}-${{ inputs.component }}-${{ github.run_id }}
+          path: ${{ env.DIR }}/outputs.json
+          retention-days: 30
+
+      # Le site doit afficher "<projet> - <env>" (on attend que Nginx soit installe)
+      - name: Verification HTTP
+        if: inputs.component == 'application'
+        run: curl -fsS --retry 30 --retry-delay 10 --retry-all-errors "$(terraform output -raw url)" | grep "${{ inputs.environment }}"
