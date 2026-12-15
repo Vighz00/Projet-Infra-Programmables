@@ -38,6 +38,16 @@ resource "aws_security_group" "web" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # ECHEC VOLONTAIRE (jalon) : SSH ouvert a tout Internet, interdit par
+  # l'architecture. Checkov doit le detecter (CKV_AWS_24) et bloquer la PR.
+  ingress {
+    description = "SSH depuis Internet"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   egress {
     description = "Tout le trafic sortant"
     from_port   = 0
