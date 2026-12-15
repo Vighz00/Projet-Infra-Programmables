@@ -35,8 +35,11 @@ locals {
 # Modules : cree le VPC, les sous-reseaux, l'internet gateway,
 # les NAT Gateways (+ Elastic IP) et toutes les tables de routage.
 module "vpc" {
+  # Exceptions Checkov (justifiees) :
+  #checkov:skip=CKV_TF_1:Module officiel du registry Terraform, version figee exactement (pas de source git)
+  #checkov:skip=CKV2_AWS_12:Faux positif, le module reprend le SG par defaut du VPC sans aucune regle (tout est bloque)
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 6.0"
+  version = "6.9.0" # version exacte : le lock file ne fige que les providers, pas les modules
 
   name = local.name
   cidr = var.vpc_cidr

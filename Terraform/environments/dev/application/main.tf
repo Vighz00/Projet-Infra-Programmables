@@ -32,6 +32,14 @@ data "terraform_remote_state" "network" {
     key    = "network/terraform.tfstate"
     region = var.region
   }
+
+  # Valeurs de repli si le reseau n'est pas deploye (state vide apres un
+  # destroy) : le plan de la CI reste possible. Un apply avec ces valeurs
+  # echouerait cote AWS (IDs inexistants), donc rien de faux n'est cree.
+  defaults = {
+    vpc_id            = "vpc-00000000000000000"
+    public_subnet_ids = ["subnet-00000000000000000"]
+  }
 }
 
 module "application" {
