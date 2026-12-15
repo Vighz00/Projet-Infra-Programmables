@@ -3,8 +3,9 @@
 # Claude – Aide à la documentation du code
 #
 # CI Terraform : a chaque Pull Request va vers main
-#   job terraform : fmt -> init -> validate -> Checkov
-#                                   -> plan -> commentaire de synthese
+#   job terraform : checkout -> identifiants AWS -> setup Terraform
+#                   -> fmt -> init -> validate -> plan -> Checkov
+#                   -> commentaire de synthese -> verification finale
 #   job infracost : estimation et evolution des couts (commentaire dedie)
 #   job ci-ok     : synthese alls-green (statut unique a exiger sur main)
 # Workflow "statique" : les composants sont ecrits en dur ci-dessous.
@@ -42,18 +43,22 @@ jobs:
       run:
         working-directory: ${{ matrix.component }}
 
-    # Identifiants temporaires du Learner Lab (GitHub Secrets, jamais dans le code)
-    env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
-
     steps:
       # 1. Code de la PR
       - name: Recuperation du code
         uses: actions/checkout@v4
 
-      # 2. Terraform (>= 1.10 pour use_lockfile)
+      # 2. Identifiants temporaires du Learner Lab (GitHub Secrets, jamais
+      # dans le code). L'action les exporte pour toutes les etapes suivantes.
+      - name: Configuration des identifiants AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # 3. Terraform (>= 1.10 pour use_lockfile)
       - name: Installation de Terraform
         uses: hashicorp/setup-terraform@v3
         with:
@@ -62,28 +67,36 @@ jobs:
 
       # Les etapes de controle continuent meme en cas d'echec
       # (continue-on-error) pour que le commentaire montre TOUT.
-      # Le job est remis en echec a la fin si besoin.
+      # Le job est remis en echec a la fin si besoin (etape 11).
 
-      # 3. Formatage (tout le dossier Terraform, modules compris)
+      # 4. Formatage (tout le dossier Terraform, modules compris)
       - name: Terraform fmt
         id: fmt
         continue-on-error: true
         working-directory: Terraform
         run: terraform fmt -check -recursive -diff -no-color
 
-      # 4. Initialisation (backend S3 + providers + modules)
+      # 5. Initialisation (backend S3 + providers + modules)
       - name: Terraform init
         id: init
         continue-on-error: true
         run: terraform init -input=false -no-color
 
-      # 5. Validation
+      # 6. Validation
       - name: Terraform validate
         id: validate
         continue-on-error: true
         run: terraform validate -no-color
 
-      # 6. Securite (module VPC externe analyse aussi)
+      # 7. Plan
+      - name: Terraform plan
+        id: plan
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          terraform plan -input=false -no-color -lock-timeout=60s 2>&1 | tee plan.txt
+
+      # 8. Securite (module VPC externe analyse aussi)
       - name: Checkov
         id: checkov
         continue-on-error: true
@@ -93,17 +106,9 @@ jobs:
           checkov -d . --framework terraform --download-external-modules true \
             --compact --quiet 2>&1 | tee checkov.txt
 
-      # 7. Couts : job "infracost" separe (voir plus bas)
+      # 9. Couts : job "infracost" separe (voir plus bas)
 
-      # 8. Plan
-      - name: Terraform plan
-        id: plan
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          terraform plan -input=false -no-color -lock-timeout=60s 2>&1 | tee plan.txt
-
-      # 9. Commentaire de synthese (meme si une etape a echoue)
+      # 10. Commentaire de synthese (meme si une etape a echoue)
       - name: Commentaire sur la Pull Request
         if: always()
         uses: actions/github-script@v7
@@ -166,19 +171,20 @@ jobs:
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }
 
-      # Le job doit rester en echec si un controle a echoue
-      - name: Resultat final du job
+      # 11. Verification finale : le job echoue si le plan ou Checkov a echoue.
+      # Un init ou un validate en echec fait aussi echouer le plan.
+      # Ajout justifie : le formatage, seul controle que le plan ne couvre
+      # pas (sinon une PR mal formatee passerait).
+      - name: Verification finale des resultats
         if: >-
-          steps.fmt.outcome == 'failure' ||
-          steps.init.outcome == 'failure' ||
-          steps.validate.outcome == 'failure' ||
+          steps.plan.outcome == 'failure' ||
           steps.checkov.outcome == 'failure' ||
-          steps.plan.outcome == 'failure'
+          steps.fmt.outcome == 'failure'
         run: |
-          echo "Au moins un controle a echoue : voir le commentaire de la PR."
+          echo "Le plan, Checkov ou le formatage a echoue : voir le commentaire de la PR."
           exit 1
 
-  # 7. Couts : integration officielle Infracost v2 (image ghcr.io/infracost/ci:2).
+  # 9. Couts : integration officielle Infracost v2 (image ghcr.io/infracost/ci:2).
   # Compare main (base) et la PR (head), puis publie / met a jour son propre
   # commentaire avec le cout mensuel et son evolution.
   infracost:
@@ -206,7 +212,7 @@ jobs:
       - name: Estimation et evolution des couts
         run: infracost-ci diff --base-path base --head-path head
 
-  # 10. Synthese : un seul statut a exiger dans la protection de main
+  # 12. Synthese : un seul statut a exiger dans la protection de main
   ci-ok:
     name: CI OK
     if: always() # doit tourner meme si un job a echoue (sinon "ignore" = vert)
