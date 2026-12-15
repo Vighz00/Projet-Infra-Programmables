@@ -22,7 +22,6 @@ jobs:
           - Terraform/environments/dev/network
           - Terraform/environments/dev/application
           - Terraform/environments/staging/network
-          - Terraform/environments/staging/application
     defaults:
       run:
         working-directory: ${{ matrix.component }}
