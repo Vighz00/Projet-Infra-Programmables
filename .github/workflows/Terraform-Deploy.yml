@@ -83,8 +83,7 @@ jobs:
       # Prod uniquement : ouvre une issue et attend l'approbation (30 min max).
       # Refus ou delai depasse = echec, donc pas d'apply.
       - name: Approbation manuelle (prod)
-        # TEST TEMPORAIRE (fiche 4) : approbation forcee aussi pour dev. A RETABLIR.
-        if: (inputs.environment == 'prod' && steps.plan.outputs.changes == 'true') || inputs.environment == 'dev'
+        if: inputs.environment == 'prod' && steps.plan.outputs.changes == 'true'
         timeout-minutes: 30
         uses: trstringer/manual-approval@v1
         with:
