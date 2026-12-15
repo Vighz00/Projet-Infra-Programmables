@@ -22,9 +22,6 @@ concurrency: # un seul deploiement a la fois, jamais interrompu
 jobs:
   dev-network:
     name: dev - network
-    permissions: # TEST TEMPORAIRE : issue d'approbation pour dev
-      contents: read
-      issues: write
     uses: ./.github/workflows/Terraform-Deploy.yml
     with:
       environment: dev
@@ -34,9 +31,6 @@ jobs:
   dev-application:
     name: dev - application
     needs: dev-network
-    permissions: # TEST TEMPORAIRE : issue d'approbation pour dev
-      contents: read
-      issues: write
     uses: ./.github/workflows/Terraform-Deploy.yml
     with:
       environment: dev
