@@ -1,6 +1,6 @@
 # CD Terraform : deploie a chaque fusion dans main.
 # Chaque job appelle Terraform-Deploy.yml (memes etapes pour tous).
-# Ordre : dev network -> dev application -> staging network (needs).
+# Ordre : dev network -> dev application -> staging network -> staging application (needs).
 name: Terraform CD
 
 on:
@@ -45,4 +45,13 @@ jobs:
     with:
       environment: staging
       component: network
+    secrets: inherit
+
+  staging-application:
+    name: staging - application
+    needs: staging-network
+    uses: ./.github/workflows/Terraform-Deploy.yml
+    with:
+      environment: staging
+      component: application
     secrets: inherit
