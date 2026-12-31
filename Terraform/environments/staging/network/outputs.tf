@@ -1,6 +1,3 @@
-# Ces sorties sont lues par le composant "application"
-# via terraform_remote_state.
-
 output "vpc_id" {
   description = "ID du VPC"
   value       = module.vpc.vpc_id

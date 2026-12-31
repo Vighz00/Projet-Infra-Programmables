@@ -1,15 +1,12 @@
-# Workflow reutilisable : deploie UN composant d'UN environnement.
-# init -> plan (fichier) -> plan lisible -> artefact
-# -> approbation (prod uniquement) -> apply du plan -> outputs + verification
 name: Terraform Deploy
 
 on:
   workflow_call:
     inputs:
-      environment: # dev, staging ou prod
+      environment:
         type: string
         required: true
-      component: # network ou application
+      component:
         type: string
         required: true
 
@@ -17,8 +14,8 @@ jobs:
   deploy:
     name: deploy
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }} # historique des deploiements dans GitHub
-    concurrency: # un seul deploiement a la fois par composant
+    environment: ${{ inputs.environment }}
+    concurrency:
       group: deploy-${{ inputs.environment }}-${{ inputs.component }}
       cancel-in-progress: false
     env:
@@ -44,8 +41,7 @@ jobs:
       - name: Terraform init
         run: terraform init -input=false
 
-      # Plan enregistre dans tfplan. -detailed-exitcode : 0 = rien a faire,
-      # 1 = erreur, 2 = changements. Sans changement : ni approbation ni apply.
+      # -detailed-exitcode : 0 = rien, 1 = erreur, 2 = changements
       - name: Terraform plan (enregistre dans tfplan)
         id: plan
         run: |
@@ -71,8 +67,6 @@ jobs:
             echo '```'; echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Le plan peut contenir des valeurs sensibles : artefact du workflow
-      # uniquement, garde 5 jours
       - name: Plan conserve comme artefact
         uses: actions/upload-artifact@v4
         with:
@@ -80,8 +74,6 @@ jobs:
           path: ${{ env.DIR }}/tfplan
           retention-days: 5
 
-      # Prod uniquement : ouvre une issue et attend l'approbation (30 min max).
-      # Refus ou delai depasse = echec, donc pas d'apply.
       - name: Approbation manuelle (prod)
         if: inputs.environment == 'prod' && steps.plan.outputs.changes == 'true'
         timeout-minutes: 30
@@ -99,7 +91,6 @@ jobs:
 
             Repondre "approve" pour deployer ou "deny" pour refuser.
 
-      # Applique exactement le plan affiche, conserve (et approuve en prod)
       - name: Terraform apply
         if: steps.plan.outputs.changes == 'true'
         run: terraform apply -input=false -no-color tfplan
@@ -116,7 +107,6 @@ jobs:
           path: ${{ env.DIR }}/outputs.json
           retention-days: 30
 
-      # Le site doit afficher "<projet> - <env>" (on attend que Nginx soit installe)
       - name: Verification HTTP
         if: inputs.component == 'application'
         run: curl -fsS --retry 30 --retry-delay 10 --retry-all-errors "$(terraform output -raw url)" | grep "${{ inputs.environment }}"
