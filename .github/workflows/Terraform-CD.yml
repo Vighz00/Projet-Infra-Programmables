@@ -1,21 +1,18 @@
-# CD Terraform : deploie a chaque fusion dans main.
-# Chaque job appelle Terraform-Deploy.yml (memes etapes pour tous).
-# Ordre : dev network -> dev application -> staging network -> staging application (needs).
 name: Terraform CD
 
 on:
   push:
     branches: [main]
-    paths: # pas de redeploiement si seule la doc change
+    paths:
       - "Terraform/**"
       - ".github/workflows/Terraform-CD.yml"
       - ".github/workflows/Terraform-Deploy.yml"
-  workflow_dispatch: # relance manuelle
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency: # un seul deploiement a la fois, jamais interrompu
+concurrency:
   group: terraform-cd
   cancel-in-progress: false
 
@@ -37,10 +34,9 @@ jobs:
       component: application
     secrets: inherit
 
-  # ---------- staging (sans approbation, apres un dev reussi) ----------
   staging-network:
     name: staging - network
-    needs: dev-application # on ne promeut vers staging que si dev a reussi
+    needs: dev-application
     uses: ./.github/workflows/Terraform-Deploy.yml
     with:
       environment: staging

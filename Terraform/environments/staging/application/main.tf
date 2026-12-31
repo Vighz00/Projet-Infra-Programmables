@@ -21,9 +21,7 @@ provider "aws" {
   }
 }
 
-# Ressources 
-# Lecture (modifie que dalle) de l'état du composant network
-# pour recuperer l'ID du VPC et des sous-reseaux.
+# Lit les sorties du composant network
 data "terraform_remote_state" "network" {
   backend = "s3"
 
@@ -33,9 +31,7 @@ data "terraform_remote_state" "network" {
     region = var.region
   }
 
-  # Valeurs de repli si le reseau n'est pas deploye (state vide apres un
-  # destroy) : le plan de la CI reste possible. Un apply avec ces valeurs
-  # echouerait cote AWS (IDs inexistants), donc rien de faux n'est cree.
+  # Valeurs de repli si le reseau n'est pas deploye
   defaults = {
     vpc_id            = "vpc-00000000000000000"
     public_subnet_ids = ["subnet-00000000000000000"]
@@ -50,5 +46,5 @@ module "application" {
   instance_type = var.instance_type
 
   vpc_id    = data.terraform_remote_state.network.outputs.vpc_id
-  subnet_id = data.terraform_remote_state.network.outputs.public_subnet_ids[0] # 1er public = us-east-1a
+  subnet_id = data.terraform_remote_state.network.outputs.public_subnet_ids[0]
 }

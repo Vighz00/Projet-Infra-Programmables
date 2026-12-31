@@ -1,11 +1,8 @@
-# Claude – Aide a la documentation du code
-# CI Terraform : a chaque Pull Request vers main (workflow statique)
 name: Terraform CI
 
 on:
   pull_request:
     branches: [main]
-  # Pas de filtre "paths" : le check doit toujours repondre
 
 permissions:
   contents: read
@@ -28,10 +25,8 @@ jobs:
         working-directory: ${{ matrix.component }}
 
     steps:
-      # 1. Code
       - uses: actions/checkout@v4
 
-      # 2. Identifiants AWS (secrets du Learner Lab)
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -39,12 +34,11 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: us-east-1
 
-      # 3. Terraform
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_wrapper: false
 
-      # 4 a 8 : continue-on-error pour que le commentaire montre tout
+      # continue-on-error : le commentaire affiche tous les statuts
       - name: Terraform fmt
         id: fmt
         continue-on-error: true
@@ -64,7 +58,7 @@ jobs:
       - name: Terraform plan
         id: plan
         continue-on-error: true
-        shell: bash # pipefail : l'echec du plan n'est pas masque par tee
+        shell: bash
         run: terraform plan -input=false -no-color -lock-timeout=60s 2>&1 | tee plan.txt
 
       - name: Checkov
@@ -73,9 +67,6 @@ jobs:
         shell: bash
         run: pipx run checkov -d . --framework terraform --download-external-modules true --compact --quiet | tee checkov.txt
 
-      # 9. Couts : job "infracost" plus bas
-
-      # 10. Commentaire sur la PR, meme en cas d'echec (mis a jour a chaque push)
       - name: Commentaire sur la PR
         if: always()
         uses: actions/github-script@v7
@@ -113,12 +104,10 @@ jobs:
             if (old) await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body });
             else await github.rest.issues.createComment({ ...params, body });
 
-      # 11. Le job echoue si le plan, Checkov (ou le formatage) a echoue
       - name: Verification finale
         if: steps.plan.outcome == 'failure' || steps.checkov.outcome == 'failure' || steps.fmt.outcome == 'failure'
         run: exit 1
 
-  # 9. Couts (integration officielle Infracost v2, commentaire dedie)
   infracost:
     name: Infracost (couts)
     runs-on: ubuntu-latest
@@ -137,13 +126,12 @@ jobs:
           path: head
       - run: infracost-ci diff --base-path base --head-path head
 
-  # 12. Synthese : seul statut a exiger sur main
   check:
-    if: always() # sinon "ignore" = considere comme reussi
+    if: always()
     needs: [terraform, infracost]
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@release/v1
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-failures: infracost # le cout est informatif
+          allowed-failures: infracost
